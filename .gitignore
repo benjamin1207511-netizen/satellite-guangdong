@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.part
+*.log
+.prewarm.lock
+.pytest_cache/
+
+# 本地运行产物
+数据缓存/
+输出/
+示例图/.thumbs/
+
+# 系统文件
+.DS_Store
+Thumbs.db

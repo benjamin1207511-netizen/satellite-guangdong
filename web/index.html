@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Himawari-9 云图</title>
+  <link rel="stylesheet" href="/assets/style.css?v=21">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">G</div>
+      <div class="brand-text">
+        <h1>Himawari-9 云图</h1>
+        <p>夜间红外 · 最近 3 小时 · 6 帧</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="clock">
+        <span id="clockLocal">—</span>
+        <span id="clockUtc">UTC —</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page single-page">
+    <section class="hero">
+      <div class="hero-text">
+        <h2>逐时云图</h2>
+        <p>15–25°N, 105–120°E · 等经纬 · 选择时次查看</p>
+      </div>
+    </section>
+
+    <article class="card viewer single-viewer">
+      <header class="card-head">
+        <div class="card-title">
+          <h3 id="viewerTitle">等待云图</h3>
+          <p id="viewerSub">自动更新器正在补齐最近 6 帧</p>
+        </div>
+        <span class="pill pill-muted" id="loadPill">加载中</span>
+      </header>
+
+      <div class="stage" id="stage">
+        <img id="mainImage" alt="Himawari-9 云图" decoding="async" hidden>
+        <div class="stage-empty" id="stageEmpty">
+          <div class="stage-empty-title">等待自动更新器</div>
+          <div>最近 6 帧生成后会自动显示</div>
+        </div>
+      </div>
+
+      <div class="timebar">
+        <button class="round-btn" id="prevFrame" title="上一帧">‹</button>
+        <div class="time-track" id="timeTrack"></div>
+        <button class="round-btn" id="nextFrame" title="下一帧">›</button>
+        <button class="round-btn round-play" id="playBtn" title="播放">▶</button>
+      </div>
+
+      <div class="viewer-meta">
+        <span id="metaLeft">—</span>
+        <span id="metaRight">Himawari-9 · 等经纬</span>
+      </div>
+    </article>
+  </main>
+
+  <div class="lightbox" id="lightbox" hidden>
+    <button class="lightbox-close" id="lightboxClose" title="关闭">×</button>
+    <img id="lightboxImg" alt="原图">
+  </div>
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="/assets/app.js?v=21"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+{
+  "region": {
+    "lat_min": 15.0,
+    "lat_max": 25.0,
+    "lon_min": 105.0,
+    "lon_max": 120.0,
+    "name": "南海北部"
+  },
+  "satellite": "h9",
+  "projections": [
+    "merc",
+    "eqc",
+    "eqc-cos"
+  ],
+  "product_type": "night",
+  "resolution_m": 2000,
+  "resolution_deg": 0.02,
+  "zoom": 2,
+  "color": true,
+  "basemap": "C:\\Users\\lenovo\\Downloads\\GEOcolor定稿（H8H9）26.11.5\\GEOcolor底图\\BlackMarble_2016_500m_global.tif",
+  "coastline": true,
+  "grid": true,
+  "label": true,
+  "jpg": false,
+  "output_dir": "输出",
+  "data_dir": "数据缓存",
+  "workers": 16,
+  "delay_minutes": 20,
+  "lookback_minutes": 180,
+  "force_night_style": false,
+  "compare": false,
+  "gif": false,
+  "clean": false,
+  "satellites": [
+    "h9"
+  ]
+}
