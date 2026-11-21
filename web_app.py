@@ -24,9 +24,9 @@ import time
 import traceback
 import uuid
 import webbrowser
-from collections import deque
+from collections import defaultdict, deque
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import requests
 from flask import Flask, abort, jsonify, request, send_from_directory
@@ -63,6 +63,96 @@ try:
     app.json.ensure_ascii = False
 except Exception:
     pass
+
+# --------------------------------------------------------------------------
+# 轻量反爬/防盗链（应用层；生产环境仍建议 Nginx/Cloudflare 限流）
+# --------------------------------------------------------------------------
+ANTI_SCRAPE = os.environ.get("GEO_ANTI_SCRAPE", "1") != "0"
+TRUST_PROXY = os.environ.get("GEO_TRUST_PROXY", "").lower() in ("1", "true", "yes")
+API_LIMIT = 180       # 每分钟每个 IP 的 API 请求数
+IMAGE_LIMIT = 150     # 每分钟每个 IP 的图片/缩略图请求数
+_RATE_LOCK = threading.Lock()
+_RATE_BUCKETS: dict[str, deque] = {}
+_BAD_UA = re.compile(
+    r"(python-requests|python-urllib|scrapy|curl/|wget/|httpclient|"
+    r"bot|spider|crawler|headlesschrome|phantomjs)",
+    re.I,
+)
+_IMAGE_PREFIXES = ("/image/", "/thumb/", "/sample_thumb/", "/sample/")
+
+
+def _client_ip() -> str:
+    if TRUST_PROXY:
+        forwarded = request.headers.get("X-Forwarded-For", "")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
+        cf = request.headers.get("CF-Connecting-IP", "").strip()
+        if cf:
+            return cf
+    return request.remote_addr or "unknown"
+
+
+def _is_local(ip: str) -> bool:
+    return ip in ("127.0.0.1", "::1", "localhost")
+
+
+def _rate_limited(key: str, limit: int) -> bool:
+    now = time.time()
+    with _RATE_LOCK:
+        bucket = _RATE_BUCKETS.setdefault(key, deque())
+        while bucket and bucket[0] < now - 60:
+            bucket.popleft()
+        if len(bucket) >= limit:
+            return True
+        bucket.append(now)
+        if len(_RATE_BUCKETS) > 4096:
+            for old_key, old_bucket in list(_RATE_BUCKETS.items()):
+                if not old_bucket or old_bucket[-1] < now - 120:
+                    _RATE_BUCKETS.pop(old_key, None)
+    return False
+
+
+def _same_origin(referer: str) -> bool:
+    try:
+        host = urlparse(referer).netloc.lower()
+    except Exception:
+        return False
+    return not host or host == request.host.lower()
+
+
+@app.before_request
+def _anti_scrape_guard():
+    if not ANTI_SCRAPE or request.method == "OPTIONS":
+        return None
+    path = request.path
+    if path == "/api/health":
+        return None
+
+    ip = _client_ip()
+    local = _is_local(ip)
+    ua = request.headers.get("User-Agent", "")
+
+    if not local and _BAD_UA.search(ua or ""):
+        return jsonify({"ok": False, "error": "forbidden"}), 403
+
+    if path.startswith("/api/"):
+        # 浏览器页面会带这个头；普通爬虫/直接请求默认没有
+        if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+            return jsonify({"ok": False, "error": "forbidden"}), 403
+        if not local and _rate_limited(f"api:{ip}", API_LIMIT):
+            return jsonify({"ok": False, "error": "too many requests"}), 429
+        return None
+
+    if path.startswith(_IMAGE_PREFIXES):
+        ref = request.headers.get("Referer", "")
+        if ref and not _same_origin(ref):
+            return "forbidden", 403
+        if not local and _rate_limited(f"img:{ip}", IMAGE_LIMIT):
+            resp = jsonify({"ok": False, "error": "too many requests"})
+            resp.status_code = 429
+            resp.headers["Retry-After"] = "60"
+            return resp
+    return None
 
 _JOB_LOCK = threading.Lock()
 _JOB: dict | None = None
@@ -661,10 +751,21 @@ def health():
     return jsonify({"ok": True, "version": VERSION})
 
 
+@app.get("/robots.txt")
+def robots():
+    return "User-agent: *\nDisallow: /\n", 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+
 @app.after_request
-def _no_cache_api(resp):
+def _security_headers(resp):
     if request.path.startswith("/api/"):
         resp.headers["Cache-Control"] = "no-store"
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    resp.headers.setdefault("Referrer-Policy", "same-origin")
+    resp.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+    resp.headers.setdefault("X-Robots-Tag", "noindex, nofollow, noarchive")
+    resp.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
     return resp
 
 

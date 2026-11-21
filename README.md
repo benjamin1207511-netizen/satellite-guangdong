@@ -10,6 +10,7 @@
 - **自动更新器**：每 5 分钟检查，缺要素时回退前一个 10 分钟时次
 - **低内存**：只读区域 HSD 分段、B03 先降 1 km、单波段流水线、nearest 重采样
 - **本地网页**：只保留时次选择，底部时间条切换/播放
+- **轻量反爬/防盗链**：API 校验 `X-Requested-With`、图片校验 Referer、按 IP 限流、`robots.txt` 禁止收录
 - **投影**：等经纬（EQC），输出 1500×1000
 
 ## 快速开始
@@ -20,6 +21,21 @@
 ```
 
 浏览器打开：<http://127.0.0.1:8765/>
+
+## 反爬/防盗链
+
+应用层默认开启：
+
+- `/api/*` 需要页面同源的 `X-Requested-With: XMLHttpRequest`
+- 图片/缩略图校验同源 `Referer`
+- 非本机 IP 按分钟限流（API 180 次、图片 150 次）
+- 拦截常见脚本 UA
+- `robots.txt` 全站禁止收录，响应带 `noindex`
+
+关闭：`set GEO_ANTI_SCRAPE=0`
+反向代理后取真实 IP：`set GEO_TRUST_PROXY=1`
+
+这只是轻量防护；公开部署建议在前面加 **Nginx limit_req + Cloudflare WAF**。
 
 也可以用命令行生成单个时次：
 

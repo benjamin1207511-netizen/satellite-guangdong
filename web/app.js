@@ -115,7 +115,10 @@ function render() {
 
 async function loadProducts() {
   try {
-    const res = await fetch("/api/products", { cache: "no-store" });
+    const res = await fetch("/api/products", {
+      cache: "no-store",
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+    });
     const data = await res.json();
     state.all = data.products || [];
     const oldIndex = state.index;
