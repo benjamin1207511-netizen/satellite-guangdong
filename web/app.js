@@ -87,7 +87,7 @@ function render() {
     return;
   }
   const isNight = p.name.includes("_bluewhite_");
-  $("viewerTitle").textContent = isNight ? "夜间红外 GEOcolor" : "白天真彩 RGB";
+  $("viewerTitle").textContent = isNight ? "夜间红外 GEOcolor" : "白天可见光 · 真彩 RGB";
   $("viewerSub").textContent =
     `${p.satellite || "Himawari-9"} · 等经纬 · ${state.frames.length} 帧 · ${frameTime(p)}`;
   $("loadPill").textContent = "已更新";

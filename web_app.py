@@ -136,8 +136,12 @@ def _anti_scrape_guard():
         return jsonify({"ok": False, "error": "forbidden"}), 403
 
     if path.startswith("/api/"):
-        # 浏览器页面会带这个头；普通爬虫/直接请求默认没有
-        if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+        # 新版页面会带 X-Requested-With；旧缓存页面用同源 Referer / Sec-Fetch-Site 兼容
+        xrw = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        sec_same = request.headers.get("Sec-Fetch-Site", "").lower() == "same-origin"
+        ref = request.headers.get("Referer", "")
+        ref_same = bool(ref) and _same_origin(ref)
+        if not (xrw or sec_same or ref_same):
             return jsonify({"ok": False, "error": "forbidden"}), 403
         if not local and _rate_limited(f"api:{ip}", API_LIMIT):
             return jsonify({"ok": False, "error": "too many requests"}), 429
