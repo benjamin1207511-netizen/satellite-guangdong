@@ -17,8 +17,6 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-import numpy as np
-
 BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
@@ -38,7 +36,6 @@ from geo_night.core import (  # noqa: E402
     resolve_path,
     utcnow,
 )
-from geo_night.process import compute_sza  # noqa: E402
 from geo_night.sources import (  # noqa: E402
     get_satellite,
     product_tag,
@@ -89,8 +86,6 @@ def missing_times(
     opts, sat, product: str, proj: str, times: list[datetime]
 ) -> list[datetime]:
     bands = sat.bands_for(product, color=(product == "night"))
-    lon0 = (opts.region.lon_min + opts.region.lon_max) / 2.0
-    lat0 = opts.region.center_lat
     out: list[datetime] = []
     seen: set[datetime] = set()
     for t in times:
@@ -101,17 +96,6 @@ def missing_times(
             cand = t - timedelta(minutes=10 * k)
             if k and has_output(opts.output_dir, sat, product, proj, cand):
                 break
-            sza = compute_sza(
-                cand,
-                np.asarray([[lon0]], dtype=np.float64),
-                np.asarray([[lat0]], dtype=np.float64),
-            )
-            if sza is not None:
-                sza_mean = float(np.nanmean(sza))
-                if product == "night" and sza_mean < 90:
-                    break
-                if product != "night" and sza_mean > 95:
-                    break
             if has_output(opts.output_dir, sat, product, proj, cand):
                 break
             if remote_exists(sat, cand, bands):
@@ -192,20 +176,16 @@ def build_opts(args):
     opts = config_to_options(load_config())
     opts.latest = True
     opts.times = []
-    opts.product_type = args.products_list[0]
+    opts.product_type = "night"
     opts.satellites = ["h9"]
     opts.projections = [args.proj]
     opts.label = True
     opts.compare = False
     opts.gif = False
-    # 多个产品共用同一份原始数据；本轮结束后统一清理
+    # 本轮结束后统一清理原始数据
     opts.clean = False
-    opts.color = args.products_list[0] == "night"
-    if args.products_list[0] == "truecolor":
-        opts.res_m, opts.res_deg, opts.zoom = 1000, 0.01, 1
-        opts.basemap = ""
-    else:
-        opts.res_m, opts.res_deg, opts.zoom = 2000, 0.02, 2
+    opts.color = True
+    opts.res_m, opts.res_deg, opts.zoom = 2000, 0.02, 2
     if args.output:
         opts.output_dir = resolve_path(args.output)
     if args.data_dir:
@@ -216,14 +196,10 @@ def build_opts(args):
 
 
 def configure_product(opts, product: str, base_basemap: str) -> None:
-    opts.product_type = product
-    opts.color = product == "night"
-    if product == "truecolor":
-        opts.res_m, opts.res_deg, opts.zoom = 1000, 0.01, 1
-        opts.basemap = ""
-    else:
-        opts.res_m, opts.res_deg, opts.zoom = 2000, 0.02, 2
-        opts.basemap = base_basemap
+    opts.product_type = "night"
+    opts.color = True
+    opts.res_m, opts.res_deg, opts.zoom = 2000, 0.02, 2
+    opts.basemap = base_basemap
 
 
 def purge_raw(opts, times: list[datetime]) -> int:
@@ -245,23 +221,10 @@ def one_pass(opts, args) -> None:
     times = desired_times(args.hours, args.step, args.delay, args.count)
     all_sats = list(opts.satellites)
     base_basemap = opts.basemap
-    products = list(args.products_list)
-    # 同一个滚动窗口只保留一种产品：最新时次是夜间就夜间红外，否则真彩
-    if len(products) > 1:
-        lon0 = (opts.region.lon_min + opts.region.lon_max) / 2.0
-        lat0 = opts.region.center_lat
-        sza_latest = compute_sza(
-            times[0],
-            np.asarray([[lon0]], dtype=np.float64),
-            np.asarray([[lat0]], dtype=np.float64),
-        )
-        chosen = "night"
-        if sza_latest is not None and float(np.nanmean(sza_latest)) <= 95:
-            chosen = "truecolor"
-        products = [chosen]
+    products = ["night"]
     print(
         f"[预热] 窗口 {times[-1]:%H:%M}–{times[0]:%H:%M} UTC，"
-        f"{len(times)} 帧 / {args.step} 分钟；产品={','.join(products)}"
+        f"{len(times)} 帧 / {args.step} 分钟；产品=night（红外云图）"
     )
     for product in products:
         configure_product(opts, product, base_basemap)
@@ -303,10 +266,10 @@ def main() -> int:
     parser.add_argument("--count", type=int, default=6, help="总帧数；默认 6")
     parser.add_argument("--interval", type=int, default=5, help="检查间隔（分钟）")
     parser.add_argument("--once", action="store_true", help="只跑一轮")
-    parser.add_argument("--products", default="night,truecolor",
-                        help="逗号分隔：night,truecolor")
-    parser.add_argument("--product", choices=["night", "truecolor"], default="",
-                        help="只做单个产品（兼容旧参数）")
+    parser.add_argument("--products", default="night",
+                        help="固定为 night（红外云图）")
+    parser.add_argument("--product", choices=["night"], default="",
+                        help="只做红外产品（兼容旧参数）")
     parser.add_argument("--sat", choices=["h9"], default="h9")
     parser.add_argument("--proj", choices=["merc", "eqc", "eqc-cos"], default="eqc")
     parser.add_argument("--delay", type=int, default=20, help="数据延迟（分钟）")
@@ -320,7 +283,7 @@ def main() -> int:
     products = [p.strip() for p in args.products.split(",") if p.strip()]
     if args.product:
         products = [args.product]
-    bad = [p for p in products if p not in ("night", "truecolor")]
+    bad = [p for p in products if p != "night"]
     if not products or bad:
         parser.error(f"产品无效：{bad or products}")
     args.products_list = products

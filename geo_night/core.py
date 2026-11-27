@@ -194,8 +194,8 @@ class Options:
         for p in self.projections:
             if p not in PROJECTIONS:
                 raise ValueError(f"未知投影：{p}")
-        if self.product_type not in ("night", "truecolor"):
-            raise ValueError(f"未知产品类型：{self.product_type}")
+        if self.product_type != "night":
+            raise ValueError(f"当前只支持红外产品，未知产品类型：{self.product_type}")
         if self.zoom not in (1, 2, 3, 4):
             raise ValueError("放大倍数只能是 1/2/3/4")
         if self.res_m <= 0:

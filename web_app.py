@@ -370,8 +370,8 @@ def build_options(data: dict) -> Options:
     latest = False
     times = []
     product_type = str(data.get("product_type", "night"))
-    if product_type not in ("night", "truecolor"):
-        raise ValueError(f"未知产品类型：{product_type}")
+    if product_type != "night":
+        raise ValueError("当前只支持红外云图")
     if mode == "latest":
         latest = True
     elif mode == "manual":

@@ -31,22 +31,18 @@ function withWidth(url, width) {
 
 function pickFrames(products) {
   if (!products.length) return [];
-  // 只展示 :00 / :30，一小时 2 张
+  // 只展示 :00 / :30；夜间蓝白和白天灰度都是红外云图
   const slot = (p) => /\d{2}:(00|30)/.test(frameTime(p));
-  const blue = products.filter((p) => slot(p) && p.name.includes("_bluewhite_"));
-  const rgb = products.filter(
-    (p) => slot(p) && (p.product === "RGB" || p.name.includes("_RGB_"))
-  );
-  if (!blue.length && !rgb.length) return [];
-  const sortTime = (a, b) => String(a.time || "").localeCompare(String(b.time || ""));
-  blue.sort(sortTime);
-  rgb.sort(sortTime);
-  if (!blue.length) return rgb.slice(-6);
-  if (!rgb.length) return blue.slice(-6);
-  // 两种都存在时，以时间更晚的那一种为准
-  const blueTime = String(blue[blue.length - 1].time || "");
-  const rgbTime = String(rgb[rgb.length - 1].time || "");
-  return (rgbTime > blueTime ? rgb : blue).slice(-6);
+  const ir = products
+    .filter((p) => p.product === "B14-B07" || p.name.includes("B14-B07"))
+    .sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")));
+  const slots = ir.filter(slot);
+  if (slots.length >= 6) return slots.slice(-6);
+  // 整点/半点缺数据时，用最近的 10 分钟回退帧补足 6 张
+  const extra = ir.filter((p) => !slot(p));
+  return [...slots, ...extra]
+    .sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")))
+    .slice(-6);
 }
 
 function renderTrack() {
@@ -87,7 +83,7 @@ function render() {
     return;
   }
   const isNight = p.name.includes("_bluewhite_");
-  $("viewerTitle").textContent = isNight ? "夜间红外 GEOcolor" : "白天可见光 · 真彩 RGB";
+  $("viewerTitle").textContent = isNight ? "红外云图 · 夜间增强" : "红外云图 · 白天灰度";
   $("viewerSub").textContent =
     `${p.satellite || "Himawari-9"} · 等经纬 · ${state.frames.length} 帧 · ${frameTime(p)}`;
   $("loadPill").textContent = "已更新";

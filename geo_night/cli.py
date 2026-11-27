@@ -50,16 +50,15 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="GEOcolor产品生成器",
         description=(
-            "生成 Himawari-9 的夜间红外 GEOcolor 和白天真彩 RGB。\n"
+            "生成 Himawari-9 的区域红外云图（夜间蓝白 / 白天灰度）。\n"
             "默认区域 15–25°N、105–120°E；默认墨卡托+两种等经纬。"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "示例：\n"
             "  交互菜单：python run.py\n"
-            "  最新夜间全部投影：python run.py --sat h9 --time latest\n"
-            "  白天真彩：python run.py --sat h9 --product truecolor --time 2026-11-15T04:50 --proj eqc\n"
-            "  批量时段并做 GIF：python run.py --sat h9 --product night --start 2026-11-14T18:00 --end 2026-11-14T20:00 --gif\n"
+            "  最新时次全部投影：python run.py --sat h9 --time latest\n"
+            "  批量时段并做 GIF：python run.py --sat h9 --start 2026-11-14T18:00 --end 2026-11-14T20:00 --gif\n"
         ),
     )
     p.add_argument("--sat", choices=["h9"], default=None, help="卫星：Himawari-9")
@@ -72,8 +71,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--step", type=int, default=10, help="批量步长（分钟，默认 10）")
     p.add_argument("--proj", choices=["merc", "eqc", "eqc-cos", "all"], default=None,
                    help="投影：merc / eqc / eqc-cos / all")
-    p.add_argument("--product", choices=["night", "truecolor"], default=None,
-                   help="产品：night 夜间红外 / truecolor 白天真彩")
+    p.add_argument("--product", choices=["night"], default=None,
+                   help="产品：night 红外云图（夜间蓝白 / 白天灰度）")
     p.add_argument("--region", nargs=4, type=float,
                    metavar=("LAT_MIN", "LAT_MAX", "LON_MIN", "LON_MAX"),
                    default=None, help="自定义范围，默认 15 25 105 120")
@@ -129,16 +128,6 @@ def _apply_cli(opts: Options, args: argparse.Namespace, cfg: dict) -> Options:
         )
     if args.product:
         opts.product_type = args.product
-        # 真彩默认用 1 km、单倍放大
-        if args.res is None and args.product == "truecolor":
-            opts.res_m = 1000
-        if args.res_deg is None and args.product == "truecolor":
-            opts.res_deg = 0.01
-        if args.zoom is None:
-            opts.zoom = 1
-    if opts.product_type != "night":
-        opts.color = False
-        opts.basemap = ""
 
     # 时次
     if args.times:
@@ -230,17 +219,13 @@ def _print_header() -> None:
     print("=" * 68)
     print(f"  {APP_NAME}  v{VERSION}")
     print("  区域：15–25°N，105–120°E（可在配置/命令行修改）")
-    print("  产品：夜间红外 / 白天真彩")
+    print("  产品：红外云图（夜间蓝白 / 白天灰度）")
     print("=" * 68)
 
 
 def _choose_product() -> str:
     print("\n[1/6] 产品类型")
-    print("  1. 夜间红外 GEOcolor（B14−B07）")
-    print("  2. 白天真彩 RGB（区域简化版）")
-    ch = _ask("请选择 (1/2，默认 1)：", "1")
-    if ch == "2":
-        return "truecolor"
+    print("  红外云图 GEOcolor（B14−B07；夜间蓝白，白天灰度）")
     return "night"
 
 
@@ -344,9 +329,7 @@ def interactive() -> Options | None:
     cfg = load_config()
     opts = config_to_options(cfg)
 
-    opts.product_type = _choose_product()
-    if opts.product_type == "truecolor":
-        opts.res_m, opts.res_deg, opts.zoom = 1000, 0.01, 1
+    opts.product_type = "night"
 
     opts.satellites = ["h9"]
     opts.latest, opts.times = _choose_times()
@@ -361,7 +344,7 @@ def interactive() -> Options | None:
     print("\n[6/6] 确认")
     print("-" * 68)
     print("即将生成：")
-    print("  产品：" + {"night": "夜间红外 GEOcolor", "truecolor": "白天真彩 RGB"}.get(opts.product_type, opts.product_type))
+    print("  产品：红外云图（夜间蓝白 / 白天灰度）")
     print("  卫星：" + "、".join(get_satellite(s).display for s in opts.satellites))
     if opts.latest:
         print("  时次：自动探测最新")
