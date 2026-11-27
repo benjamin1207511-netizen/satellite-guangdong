@@ -787,3 +787,5 @@ body { background: var(--bg); color: var(--text); }
   .stage img { max-height: 340px; }
   .timebar .round-btn { width: 34px; height: 34px; }
 }
+.logo svg { width: 36px; height: 36px; display: block; }
+@media (max-width: 760px) { .logo svg { width: 30px; height: 30px; } }
